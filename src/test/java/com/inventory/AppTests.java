@@ -74,6 +74,14 @@ public final class AppTests {
         return Db.num(Db.scalar("SELECT COALESCE(SUM(quantity),0) FROM stock_movements WHERE product_id=?", product));
     }
 
+    private static byte[] read(File f) {
+        try {
+            return Files.readAllBytes(f.toPath());
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     private static long rows(String table) {
         return Db.num(Db.scalar("SELECT COUNT(*) FROM " + table));
     }
@@ -456,9 +464,223 @@ public final class AppTests {
             }
         });
 
+        test("AI: JSON reader and writer round-trip Groq-style payloads", () -> {
+            String text = "{\"a\":[1,2.5,true,null,\"x\\\"y\\n\u00e9\"],\"b\":{\"c\":-3}}";
+            Map<String, Object> m = Json.object(text);
+            eq(5L, (long) ((List<?>) m.get("a")).size(), "array length");
+            eq("x\"y\n\u00e9", ((List<?>) m.get("a")).get(4), "escaped string");
+            eq(-3L, ((Map<?, ?>) m.get("b")).get("c"), "nested number");
+            eq(text, Json.write(m), "round trip");
+            eq("x", ((Map<?, ?>) Json.parse("{\"k\":\"\\u0078\"}")).get("k"), "unicode escape");
+            check(Assistant.TOOLS.size() == 13, "13 tools are described to the model");
+        });
+
+        test("AI assistant: model tool calls read live, workspace-scoped data", () -> {
+            freshDb();
+            as("staff");
+            List<List<Map<String, Object>>> seen = new ArrayList<>();
+            Assistant bot = new Assistant((msgs, tools) -> {
+                seen.add(new ArrayList<>(msgs));
+                if (seen.size() == 1) {
+                    return Json.map("role", "assistant", "content", null, "tool_calls", List.of(Json.map("id", "c1", "type", "function",
+                        "function", Json.map("name", "search_products", "arguments", "{\"query\":\"mouse\"}"))));
+                }
+                return Json.map("role", "assistant", "content", "**Wireless Mouse** has 150 units.");
+            });
+            List<String> tools = new ArrayList<>();
+            String answer = bot.ask("How many mice?", a -> false, tools::add);
+            eq("Wireless Mouse has 150 units.", answer, "final answer, markdown cleaned");
+            eq(List.of("Searching products"), tools, "tool progress reported");
+            Map<String, Object> toolMsg = seen.get(1).get(seen.get(1).size() - 1);
+            eq("tool", toolMsg.get("role"), "tool result sent back to the model");
+            check(toolMsg.get("content").toString().contains("Wireless Mouse"), "tool result has live product data");
+            check(seen.get(0).get(0).get("content").toString().contains("role: staff"), "system prompt knows the role");
+        });
+
+        test("AI assistant: data changes need user confirmation and follow RBAC", () -> {
+            freshDb();
+            as("staff");
+            long before = stock(MOUSE);
+            Map<?, ?> r = (Map<?, ?>) Assistant.run("record_sale", Json.map("product_id", MOUSE, "quantity", 2), a -> false);
+            eq("cancelled", r.get("status"), "declined sale is cancelled");
+            eq(before, stock(MOUSE), "no stock change when declined");
+            r = (Map<?, ?>) Assistant.run("record_sale", Json.map("product_id", MOUSE, "quantity", 2), a -> true);
+            eq("recorded", r.get("status"), "confirmed sale recorded");
+            eq(before - 2, stock(MOUSE), "stock reduced through Service");
+            fails("insufficient stock", () -> Assistant.run("record_sale", Json.map("product_id", MOUSE, "quantity", 99999), a -> true));
+            fails("cannot perform", () -> Assistant.run("create_purchase_order", Json.map("supplier_id", 1, "items",
+                List.of(Json.map("product_id", CABLE, "quantity", 5, "unit_price", 2))), a -> true));
+            as("manager");
+            long pos = rows("purchase_orders");
+            r = (Map<?, ?>) Assistant.run("create_purchase_order", Json.map("supplier_id", 1, "items",
+                List.of(Json.map("product_id", CABLE, "quantity", 5, "unit_price", 2.5))), a -> true);
+            eq("created", r.get("status"), "manager can create PO via AI");
+            eq(pos + 1, rows("purchase_orders"), "PO row added");
+            eq(12.5, Db.dbl(Db.scalar("SELECT total_amount FROM purchase_orders WHERE id=?", r.get("purchase_order_id"))), "PO total");
+        });
+
+        test("AI insights: snapshot gathers dashboard, stock and analytics data", () -> {
+            freshDb();
+            as("admin");
+            Map<String, Object> snap = AiFeatures.snapshot();
+            check(snap.get("dashboard_summary") instanceof Map, "dashboard summary included");
+            check(snap.get("reorder_suggestions") instanceof List, "reorder suggestions included");
+            check(Json.write(snap).contains("USB-C Cable"), "snapshot names real products");
+        });
+
+        test("Team names and greetings: Hello Shan Admin / Shahzaib Manager / Hamza Staff", () -> {
+            freshDb();
+            as("admin");
+            eq("Hello Shan Admin", Session.greeting(), "admin greeting");
+            as("manager");
+            eq("Hello Shahzaib Manager", Session.greeting(), "manager greeting");
+            as("staff");
+            eq("Hello Hamza Staff", Session.greeting(), "staff greeting");
+        });
+
+        test("Barcodes: valid EAN-13, unique per product, found by code / UPC / SKU", () -> {
+            eq(7, Barcode.checkDigit("590123412345"), "EAN-13 check digit");
+            check(Barcode.isEan13("4006381333931") && !Barcode.isEan13("4006381333932"), "check digit validation");
+            eq(95, Barcode.modules("5901234123457").length(), "95 modules");
+            eq("10100010110100111011001100100110111101001110101010110011011011001000010101110010011101000100101",
+                Barcode.modules("5901234123457"), "module pattern");
+            freshDb();
+            as("staff");
+            java.util.Set<String> codes = new java.util.HashSet<>();
+            for (long id : new long[] {MOUSE, KEYBOARD, CABLE}) {
+                String c = Barcode.of(id);
+                check(Barcode.isEan13(c) && c.startsWith("20"), "in-store EAN-13 for product " + id);
+                codes.add(c);
+            }
+            eq(3, codes.size(), "every product has its own code");
+            eq(MOUSE, Db.num(Barcode.find(Barcode.of(MOUSE)).get("id")), "find by barcode");
+            eq(CABLE, Db.num(Barcode.find("cab-1").get("id")), "find by SKU, any case");
+            check(Barcode.find("0000000000000") == null, "unknown code");
+            fails("cannot perform", () -> Service.assignBarcode(MOUSE, "4006381333931"));
+            as("manager");
+            Service.assignBarcode(MOUSE, "4006381333931");
+            eq(MOUSE, Db.num(Barcode.find("4006381333931").get("id")), "linked maker code");
+            fails("already used", () -> Service.assignBarcode(KEYBOARD, "4006381333931"));
+            Service.assignBarcode(KEYBOARD, "036000291452");
+            eq(KEYBOARD, Db.num(Barcode.find("036000291452").get("id")), "12-digit UPC code");
+            check(Db.num(Db.scalar("SELECT COUNT(*) FROM audit_log WHERE action='BARCODE_ASSIGNED'")) == 2, "barcode changes audited");
+        });
+
+        test("Barcode checkout: one invoice, all lines atomic, oversell writes nothing", () -> {
+            freshDb();
+            as("staff");
+            long mouse = stock(MOUSE), cable = stock(CABLE), sales = rows("sales");
+            fails("insufficient stock", () -> Service.checkout("Ali", List.of(new Service.CartLine(MOUSE, 2, null),
+                new Service.CartLine(CABLE, 999, null))));
+            eq(mouse, stock(MOUSE), "no partial sale");
+            eq(sales, rows("sales"), "no sale rows");
+            eq(0L, rows("invoices"), "no invoice");
+            long inv = Service.checkout("Ali", List.of(new Service.CartLine(MOUSE, 2, null), new Service.CartLine(CABLE, 3, 5.0)));
+            eq(mouse - 2, stock(MOUSE), "mouse sold");
+            eq(cable - 3, stock(CABLE), "cable sold");
+            eq(2L, rows("invoice_items"), "two invoice lines");
+            eq(40.0, Db.dbl(Db.scalar("SELECT total_amount FROM invoices WHERE id=?", inv)), "total 2 x 12.50 + 3 x 5.00");
+            String number = String.valueOf(Db.scalar("SELECT invoice_number FROM invoices WHERE id=?", inv));
+            check(number.matches("INV-\\d{4}-0001"), "invoice number " + number);
+            eq(2L, Db.num(Db.scalar("SELECT COUNT(*) FROM sales WHERE reference_number=?", number)), "sales reference the invoice");
+            fails("empty", () -> Service.checkout(null, List.of()));
+            long again = Service.invoiceForSale(Db.num(Db.scalar("SELECT MIN(id) FROM sales")), "Bob");
+            eq(again, Service.invoiceForSale(Db.num(Db.scalar("SELECT MIN(id) FROM sales")), "Bob"), "one invoice per sale");
+        });
+
+        test("Invoice PDF and barcode label sheets are valid PDFs", () -> {
+            freshDb();
+            as("staff");
+            long inv = Service.checkout(null, List.of(new Service.CartLine(KEYBOARD, 1, null)));
+            File pdf = Invoice.save(inv);
+            String text = new String(read(pdf), java.nio.charset.StandardCharsets.ISO_8859_1);
+            check(text.startsWith("%PDF-1.4") && text.trim().endsWith("%%EOF"), "invoice PDF structure");
+            check(text.contains("INVOICE") && text.contains("Walk-in customer") && text.contains("Hamza"), "invoice content");
+            eq(inv, Invoice.fromBarcode(Invoice.barcode(Session.ownerId, inv)), "invoice barcode scans back to the invoice");
+            List<Labels.Label> labels = Labels.forProducts(List.of(MOUSE, KEYBOARD, CABLE), 9);
+            eq(27, labels.size(), "9 copies x 3 products");
+            eq(2, Labels.pages(labels), "24 labels per A4 page");
+            try {
+                File f = File.createTempFile("labels-", ".pdf");
+                f.deleteOnExit();
+                Labels.pdf(labels, f);
+                String l = new String(read(f), java.nio.charset.StandardCharsets.ISO_8859_1);
+                check(l.startsWith("%PDF-1.4") && l.contains("/Count 2") && l.contains(Barcode.of(CABLE)), "label PDF");
+            } catch (java.io.IOException e) {
+                throw new RuntimeException(e);
+            }
+            check(Labels.preview(labels, 0, 1).getWidth() == 595, "label preview renders");
+        });
+
+        test("Scanner page: sell adds to cart, receive adds stock, unknown codes flagged", () -> {
+            freshDb();
+            as("staff");
+            ScanPanel scan = new ScanPanel();
+            scan.interactive = false;
+            String mouse = Barcode.of(MOUSE);
+            check(scan.handle(mouse, true).startsWith("Added Wireless Mouse (1"), "first scan adds");
+            check(scan.handle(mouse, true).contains("(2 in cart)"), "second scan increments");
+            eq(2L, scan.cartLines().get(0).quantity(), "cart quantity");
+            check(scan.handle("99999999", true).startsWith("!Unknown barcode"), "unknown code");
+            long before = stock(CABLE);
+            scan.mode = ScanPanel.Mode.RECEIVE;
+            check(scan.handle("CAB-1", true).startsWith("Received +1"), "receive by SKU");
+            eq(before + 1, stock(CABLE), "stock +1");
+            scan.mode = ScanPanel.Mode.LOOKUP;
+            check(scan.handle(mouse, true).contains("in stock"), "look up only");
+            eq(before + 1, stock(CABLE), "look up changes nothing");
+            check(Sound.synth(0.2, new double[][] {{880, 100}}).length == 8820, "sound synthesis");
+            check(Cursors.image(true, 32).getRGB(4, 8) != 0, "custom cursor drawn");
+        });
+
+        test("Phone scanner: HTTPS page and /scan need the pairing code", () -> {
+            freshDb();
+            as("staff");
+            List<String> got = new ArrayList<>();
+            try {
+                File ks = File.createTempFile("scanner-", ".p12");
+                Files.delete(ks.toPath());
+                ks.deleteOnExit();
+                System.setProperty("inventory.scanner.keystore", ks.getPath());
+                PhoneScanner.start(0, code -> {
+                    got.add(code);
+                    return "Added " + code;
+                });
+                int port = PhoneScanner.port();
+                javax.net.ssl.SSLContext trustAll = javax.net.ssl.SSLContext.getInstance("TLS");
+                trustAll.init(null, new javax.net.ssl.TrustManager[] {new javax.net.ssl.X509TrustManager() {
+                    public void checkClientTrusted(java.security.cert.X509Certificate[] c, String a) {}
+                    public void checkServerTrusted(java.security.cert.X509Certificate[] c, String a) {}
+                    public java.security.cert.X509Certificate[] getAcceptedIssuers() { return new java.security.cert.X509Certificate[0]; }
+                }}, null);
+                java.net.http.HttpClient http = java.net.http.HttpClient.newBuilder().sslContext(trustAll).build();
+                String base = "https://localhost:" + port;
+                var page = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + "/?k=" + PhoneScanner.token())).build(),
+                    java.net.http.HttpResponse.BodyHandlers.ofString());
+                eq(200, page.statusCode(), "page with pairing code");
+                check(page.body().contains("BarcodeDetector") && page.body().contains("getUserMedia"), "camera scanner page");
+                var denied = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + "/?k=000000x")).build(),
+                    java.net.http.HttpResponse.BodyHandlers.ofString());
+                eq(403, denied.statusCode(), "wrong pairing code refused");
+                var scan = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + "/scan?k=" + PhoneScanner.token()))
+                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString("2000100000014")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+                eq(200, scan.statusCode(), "scan accepted");
+                check(scan.body().contains("\"ok\":true") && scan.body().contains("Added 2000100000014"), "message back to phone");
+                eq(List.of("2000100000014"), got, "code delivered to the app");
+                var bad = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + "/scan?k=nope"))
+                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString("x")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+                eq(403, bad.statusCode(), "scan without pairing code refused");
+                eq(1, got.size(), "refused scan not delivered");
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            } finally {
+                PhoneScanner.stop();
+            }
+        });
+
         test("GUI: every JFrame page builds and loads for each role", () -> {
             freshDb();
-            Map<String, Integer> expectedPages = Map.of("admin", 11, "manager", 10, "staff", 9);
+            Map<String, Integer> expectedPages = Map.of("admin", 14, "manager", 13, "staff", 12);
             for (String r : new String[] {"admin", "manager", "staff"}) {
                 as(r);
                 MainFrame f = new MainFrame();
@@ -466,6 +688,7 @@ public final class AppTests {
                     eq(expectedPages.get(r), f.pageTitles().size(), r + " page count");
                     for (String title : f.pageTitles()) f.refreshPage(title);
                     check(r.equals("admin") == f.pageTitles().contains("Users"), "Users page only for admin");
+                    check(f.pageTitles().contains("AI Assistant"), "AI Assistant page for every role");
                 } finally {
                     f.dispose();
                 }
@@ -475,6 +698,14 @@ public final class AppTests {
     }
 
     public static void main(String[] args) {
+        System.setProperty("inventory.sound", "off");
+        try {
+            java.nio.file.Path inv = Files.createTempDirectory("invoices-");
+            inv.toFile().deleteOnExit();
+            System.setProperty("inventory.invoices", inv.toString());
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
         int passed = 0;
         List<String> failed = new ArrayList<>();
         long t0 = System.currentTimeMillis();

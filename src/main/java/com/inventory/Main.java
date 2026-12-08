@@ -36,6 +36,8 @@ public final class Main {
             pause(400);
             SwingUtilities.invokeLater(() -> splash[0].step(0.85, "Checking schema and append-only triggers..."));
             Seed.ifEmpty();
+            Seed.renameDemoUsers();
+            Barcode.ensureAll(null);
             pause(400);
             SwingUtilities.invokeLater(() -> splash[0].step(1.0, "Ready"));
             pause(450);
@@ -45,7 +47,9 @@ public final class Main {
                 "Inventory", JOptionPane.ERROR_MESSAGE);
             System.exit(1);
         }
+        Cursors.install();
         SwingUtilities.invokeLater(() -> {
+            Sound.startup();
             splash[0].dispose();
             new LoginFrame().setVisible(true);
         });

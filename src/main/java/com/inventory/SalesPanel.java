@@ -9,6 +9,7 @@ class SalesPanel extends Page {
         actions(when("export:view", Theme.secondary("Export PDF", () -> Ui.exportPdf(this, table, "sales", "Sales"))),
             when("export:view", Theme.secondary("Export CSV", () -> Ui.exportCsv(this, table, "sales"))),
             when("sales_return:write", Theme.secondary("Return selected sale", this::saleReturn)),
+            when("sale:write", Theme.secondary("Invoice", this::invoice)),
             when("sale:write", Theme.primary("+  Record sale", this::sale)));
         tableBody("Sales history");
     }
@@ -44,6 +45,15 @@ class SalesPanel extends Page {
         if (left <= Db.num(p.get("min_threshold"))) {
             Anim.toast(this, "Low stock: " + p.get("name") + " has " + left + " left", Theme.DANGER);
         }
+    }
+
+    private void invoice() {
+        long saleId = Ui.requireSelected(table, "sale");
+        String customer = javax.swing.JOptionPane.showInputDialog(this, "Customer name (optional):", "");
+        if (customer == null) return;
+        java.io.File pdf = Invoice.save(Service.invoiceForSale(saleId, customer));
+        Anim.toast(this, "Invoice saved: " + pdf.getName());
+        Invoice.open(pdf);
     }
 
     private void saleReturn() {

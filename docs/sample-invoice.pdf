@@ -1,0 +1,135 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R ] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 4372 >>
+stream
+0.31 0.27 0.90 rg 0 732 595 110 re f
+0.49 0.23 0.93 rg 0 726 595 6 re f
+1 1 1 rg BT /F2 30 Tf 42.0 780.0 Td (INVOICE) Tj ET
+0.88 0.90 1 rg BT /F1 10 Tf 42.0 758.0 Td (Smart Inventory & Stock Management) Tj ET
+1 1 1 rg BT /F2 12 Tf 360.0 790.0 Td (INV-2026-0001) Tj ET
+0.88 0.90 1 rg BT /F1 10 Tf 360.0 772.0 Td (Date: 2026-12-08) Tj ET
+0.88 0.90 1 rg BT /F1 10 Tf 360.0 756.0 Td (Page 1 of 1) Tj ET
+0.42 0.45 0.50 rg BT /F2 9 Tf 42.0 682.0 Td (FROM) Tj ET
+0.07 0.09 0.15 rg BT /F2 11 Tf 42.0 666.0 Td (Shan) Tj ET
+0.29 0.33 0.39 rg BT /F1 10 Tf 42.0 651.0 Td (admin@demo.local) Tj ET
+0.42 0.45 0.50 rg BT /F2 9 Tf 230.0 682.0 Td (BILL TO) Tj ET
+0.07 0.09 0.15 rg BT /F2 11 Tf 230.0 666.0 Td (Ahmed Traders) Tj ET
+0.42 0.45 0.50 rg BT /F2 9 Tf 400.0 682.0 Td (SERVED BY) Tj ET
+0.07 0.09 0.15 rg BT /F1 11 Tf 400.0 666.0 Td (Shan) Tj ET
+0.93 0.95 1 rg 42 596 511 22 re f
+0.19 0.18 0.51 rg BT /F2 8 Tf 46.0 604.0 Td (#) Tj ET
+0.19 0.18 0.51 rg BT /F2 8 Tf 72.0 604.0 Td (DESCRIPTION) Tj ET
+0.19 0.18 0.51 rg BT /F2 8 Tf 296.0 604.0 Td (SKU) Tj ET
+0.19 0.18 0.51 rg BT /F2 8 Tf 376.0 604.0 Td (QTY) Tj ET
+0.19 0.18 0.51 rg BT /F2 8 Tf 426.0 604.0 Td (UNIT PRICE) Tj ET
+0.19 0.18 0.51 rg BT /F2 8 Tf 496.0 604.0 Td (AMOUNT) Tj ET
+0.42 0.45 0.50 rg BT /F1 9 Tf 46.0 578.0 Td (1) Tj ET
+0.07 0.09 0.15 rg BT /F1 9 Tf 72.0 578.0 Td (Wireless Mouse) Tj ET
+0.29 0.33 0.39 rg BT /F1 9 Tf 296.0 578.0 Td (MOU-1) Tj ET
+0.07 0.09 0.15 rg BT /F1 9 Tf 376.0 578.0 Td (1) Tj ET
+0.07 0.09 0.15 rg BT /F1 9 Tf 426.0 578.0 Td (12.50) Tj ET
+0.07 0.09 0.15 rg BT /F2 9 Tf 496.0 578.0 Td (12.50) Tj ET
+0.98 0.98 0.99 rg 42 552 511 20 re f
+0.42 0.45 0.50 rg BT /F1 9 Tf 46.0 558.0 Td (2) Tj ET
+0.07 0.09 0.15 rg BT /F1 9 Tf 72.0 558.0 Td (Mechanical Keyboard) Tj ET
+0.29 0.33 0.39 rg BT /F1 9 Tf 296.0 558.0 Td (KEY-1) Tj ET
+0.07 0.09 0.15 rg BT /F1 9 Tf 376.0 558.0 Td (2) Tj ET
+0.07 0.09 0.15 rg BT /F1 9 Tf 426.0 558.0 Td (45.00) Tj ET
+0.07 0.09 0.15 rg BT /F2 9 Tf 496.0 558.0 Td (90.00) Tj ET
+0.42 0.45 0.50 rg BT /F1 9 Tf 46.0 538.0 Td (3) Tj ET
+0.07 0.09 0.15 rg BT /F1 9 Tf 72.0 538.0 Td (Steel Water Bottle) Tj ET
+0.29 0.33 0.39 rg BT /F1 9 Tf 296.0 538.0 Td (BOT-1) Tj ET
+0.07 0.09 0.15 rg BT /F1 9 Tf 376.0 538.0 Td (1) Tj ET
+0.07 0.09 0.15 rg BT /F1 9 Tf 426.0 538.0 Td (9.75) Tj ET
+0.07 0.09 0.15 rg BT /F2 9 Tf 496.0 538.0 Td (9.75) Tj ET
+0.90 0.91 0.93 rg 42 516 511 1 re f
+0.29 0.33 0.39 rg BT /F1 10 Tf 426.0 498.0 Td (Subtotal) Tj ET
+0.07 0.09 0.15 rg BT /F1 10 Tf 496.0 498.0 Td (112.25) Tj ET
+0.31 0.27 0.90 rg 422 462 131 28 re f
+1 1 1 rg BT /F2 12 Tf 430.0 471.0 Td (TOTAL) Tj ET
+1 1 1 rg BT /F2 12 Tf 496.0 471.0 Td (112.25) Tj ET
+0 0 0 rg
+45.95 70.00 1.33 48.00 re f
+48.60 70.00 1.33 48.00 re f
+53.91 76.72 1.33 41.28 re f
+56.57 76.72 1.33 41.28 re f
+57.89 76.72 1.33 41.28 re f
+63.20 76.72 1.33 41.28 re f
+64.53 76.72 1.33 41.28 re f
+67.19 76.72 1.33 41.28 re f
+69.84 76.72 1.33 41.28 re f
+73.82 76.72 1.33 41.28 re f
+75.15 76.72 1.33 41.28 re f
+76.48 76.72 1.33 41.28 re f
+79.13 76.72 1.33 41.28 re f
+80.46 76.72 1.33 41.28 re f
+84.44 76.72 1.33 41.28 re f
+85.77 76.72 1.33 41.28 re f
+91.08 76.72 1.33 41.28 re f
+92.41 76.72 1.33 41.28 re f
+95.06 76.72 1.33 41.28 re f
+97.72 76.72 1.33 41.28 re f
+101.70 76.72 1.33 41.28 re f
+103.03 76.72 1.33 41.28 re f
+104.35 76.72 1.33 41.28 re f
+107.01 70.00 1.33 48.00 re f
+109.66 70.00 1.33 48.00 re f
+112.32 76.72 1.33 41.28 re f
+113.65 76.72 1.33 41.28 re f
+114.97 76.72 1.33 41.28 re f
+118.96 76.72 1.33 41.28 re f
+121.61 76.72 1.33 41.28 re f
+122.94 76.72 1.33 41.28 re f
+124.27 76.72 1.33 41.28 re f
+128.25 76.72 1.33 41.28 re f
+130.90 76.72 1.33 41.28 re f
+132.23 76.72 1.33 41.28 re f
+133.56 76.72 1.33 41.28 re f
+137.54 76.72 1.33 41.28 re f
+140.19 76.72 1.33 41.28 re f
+141.52 76.72 1.33 41.28 re f
+142.85 76.72 1.33 41.28 re f
+146.83 76.72 1.33 41.28 re f
+149.49 76.72 1.33 41.28 re f
+150.81 76.72 1.33 41.28 re f
+154.80 76.72 1.33 41.28 re f
+156.12 76.72 1.33 41.28 re f
+158.78 76.72 1.33 41.28 re f
+164.09 76.72 1.33 41.28 re f
+168.07 70.00 1.33 48.00 re f
+170.73 70.00 1.33 48.00 re f
+0.42 0.45 0.50 rg BT /F1 8 Tf 48.0 58.0 Td (2900100000017   scan to open this invoice) Tj ET
+0.31 0.27 0.90 rg BT /F2 11 Tf 330.0 92.0 Td (Thank you for your business!) Tj ET
+0.42 0.45 0.50 rg BT /F1 8 Tf 330.0 78.0 Td (Goods sold are recorded in the append-only stock ledger.) Tj ET
+
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000116 00000 n 
+0000000213 00000 n 
+0000000315 00000 n 
+0000000451 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+4875
+%%EOF

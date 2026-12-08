@@ -63,6 +63,13 @@ final class Session {
         token = Jwt.issue(userId, role, ownerId);
     }
 
+    /** "Hello Shan Admin" style greeting: first name + role. */
+    static String greeting() {
+        String first = name == null || name.isBlank() ? "there" : name.trim().split("\\s+")[0];
+        String r = role == null ? "" : " " + Character.toUpperCase(role.charAt(0)) + role.substring(1);
+        return "Hello " + first + r;
+    }
+
     static void clear() {
         userId = 0;
         ownerId = 0;

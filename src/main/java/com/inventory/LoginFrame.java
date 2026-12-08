@@ -93,15 +93,17 @@ public class LoginFrame extends JFrame {
         JPanel demos = new JPanel(new GridLayout(1, 3, 8, 0));
         demos.setOpaque(false);
         demos.setAlignmentX(LEFT_ALIGNMENT);
-        demos.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        demos.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
+        java.util.Map<String, String> who = java.util.Map.of("admin", "Shan", "manager", "Shahzaib", "staff", "Hamza");
         for (String r : new String[] {"admin", "manager", "staff"}) {
-            JButton b = Theme.secondary(r.substring(0, 1).toUpperCase() + r.substring(1), () -> {
+            JButton b = Theme.secondary("<html><center><b>" + who.get(r) + "</b><br><span style='font-size:9px'>"
+                + r.substring(0, 1).toUpperCase() + r.substring(1) + "</span></center></html>", () -> {
                 email.setText(r + "@demo.local");
                 password.setText("password123");
                 login();
             });
             b.setForeground(Theme.statusColor(r));
-            b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            b.setCursor(Cursors.hand());
             demos.add(b);
         }
         f.add(demos);
@@ -133,6 +135,7 @@ public class LoginFrame extends JFrame {
 
     /** Small horizontal shake on a failed sign-in. */
     private void shake() {
+        Sound.error();
         java.awt.Point start = getLocation();
         Anim.run(420, p -> setLocation(start.x + (int) (Math.sin(p * Math.PI * 6) * 10 * (1 - p)), start.y),
             () -> setLocation(start));

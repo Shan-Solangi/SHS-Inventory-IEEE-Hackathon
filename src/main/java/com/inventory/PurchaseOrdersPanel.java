@@ -13,7 +13,8 @@ class PurchaseOrdersPanel extends Page {
 
     PurchaseOrdersPanel() {
         super("Purchase Orders", "Draft  >  Ordered  >  Partially received  >  Received");
-        actions(when("purchase_order:write", Theme.danger("Cancel PO", this::cancel)),
+        actions(Theme.secondary("AI supplier e-mail", this::draftEmail),
+            when("purchase_order:write", Theme.danger("Cancel PO", this::cancel)),
             when("purchase_order:write", Theme.secondary("Add item", this::addItem)),
             when("purchase_order:write", Theme.secondary("Mark ordered", this::markOrdered)),
             when("purchase_order:receive", Theme.secondary("Receive items", this::receive)),
@@ -47,6 +48,13 @@ class PurchaseOrdersPanel extends Page {
             + " i.quantity_ordered-i.quantity_received AS remaining, i.unit_price, ROUND(i.quantity_ordered*i.unit_price,2) AS line_total,"
             + " i.received_date FROM po_items i JOIN products p ON p.id=i.product_id WHERE i.purchase_order_id=? AND i.owner_id=?",
             po == null ? -1 : po, Session.ownerId));
+    }
+
+    private void draftEmail() {
+        long id = Ui.requireSelected(table, "purchase order");
+        String number = String.valueOf(selectedPo().get("po_number"));
+        AiFeatures.show(this, "Supplier e-mail for " + number, "Drafted by AI from the order and its items. Review before sending.",
+            () -> AiFeatures.supplierEmail(id));
     }
 
     private Map<String, Object> selectedPo() {

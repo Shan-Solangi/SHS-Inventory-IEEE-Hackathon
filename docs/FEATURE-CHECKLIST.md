@@ -2,7 +2,7 @@
 
 Each line of the original README (`../Building Project/inventory-app/README.md`) is mapped to
 the Java code that implements it and the test in `src/test/java/com/inventory/AppTests.java`
-that proves it. Run `test.bat` to check: **26 passed, 0 failed**.
+that proves it. Run `test.bat` to check: **36 passed, 0 failed**.
 
 ## Features
 
@@ -30,6 +30,22 @@ that proves it. Run `test.bat` to check: **26 passed, 0 failed**.
 | JWT secret from the `JWT_SECRET` environment variable only | ✅ Done | `Jwt.secret()`; `run.bat`, `test.bat`, `nbactions.xml` and CI set it | JWT rejection (wrong key) |
 | Passwords hashed with bcrypt | ✅ Done | `BCrypt.java`, compatible with the Python hashes in the shared DB | bcrypt is compatible… |
 
+## Extra features (beyond the original README)
+
+| Feature | Status | Where | Proved by test |
+|---|---|---|---|
+| AI chatbot with live data (10 read tools, Groq tool calling) | ✅ Added | `Assistant.java`, `AssistantPanel.java`, `Groq.java` | AI assistant: model tool calls read live, workspace-scoped data |
+| AI can record sales, purchases and draft POs, only after the user confirms and within the role's permissions | ✅ Added | `Assistant.run` → `Service` | AI assistant: data changes need user confirmation and follow RBAC |
+| AI business insights on the dashboard | ✅ Added | `AiFeatures.insights`; Dashboard → AI insights | AI insights: snapshot gathers… |
+| AI supplier e-mail drafts for purchase orders | ✅ Added | `AiFeatures.supplierEmail`; Purchase Orders → AI supplier e-mail | (checked live against Groq) |
+| Groq key kept out of the code (`.env`, git-ignored) | ✅ Added | `Groq.setting`, `.gitignore` | JSON reader and writer round-trip… |
+| Team names and greetings (Shan admin, Shahzaib manager, Hamza staff) | ✅ Added | `Seed`, `Session.greeting` | Team names and greetings |
+| Unique EAN-13 barcode per product; link maker codes | ✅ Added | `Barcode.java`, `Service.assignBarcode`, Products page | Barcodes: valid EAN-13, unique per product… |
+| Printable barcode label sheets | ✅ Added | `Labels.java` (printer or PDF) | Invoice PDF and barcode label sheets… |
+| Barcode scanner: USB scanner, phone camera, simulated scan | ✅ Added | `ScanPanel.java`, `PhoneScanner.java` | Scanner page…; Phone scanner: HTTPS page… |
+| Checkout into one PDF invoice (atomic) | ✅ Added | `Service.checkout`, `Invoice.java`, Invoices page | Barcode checkout… |
+| Custom cursor and sounds | ✅ Added | `Cursors.java`, `Sound.java` | Scanner page… (sound synthesis, cursor drawing) |
+
 ## Quick start, tests and CI
 
 | README item | Status | Java equivalent |
@@ -49,4 +65,4 @@ that proves it. Run `test.bat` to check: **26 passed, 0 failed**.
 | Streamlit web UI | Swing JFrames + FlatLaf | the project brief asked for a NetBeans JFrame desktop app |
 | SQLAlchemy repositories | `Db.java` + `Service.java` (all writes); the pages run read-only `SELECT`s for their tables | fewer layers for a desktop app; every business rule still lives in `Service` |
 | JWT sent with each web request | JWT kept in the desktop session and checked on every permission check | there is no HTTP layer in a desktop app |
-| Out of scope: ML, external APIs, cloud, barcode hardware | Not included | same as the original |
+| Out of scope: ML, external APIs, cloud, barcode hardware | Only the optional Groq AI assistant calls an external API; no ML, cloud or barcode hardware | added on request; everything else works offline without a key |

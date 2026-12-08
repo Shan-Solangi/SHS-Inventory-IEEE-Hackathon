@@ -94,6 +94,9 @@ final class Anim {
     static void toast(Component anywhere, String message, Color accent) {
         JRootPane root = SwingUtilities.getRootPane(anywhere);
         if (root == null) return;
+        if (Theme.DANGER.equals(accent)) Sound.error();
+        else if (Theme.SUCCESS.equals(accent)) Sound.success();
+        else Sound.notifySoft();
         JLayeredPane layer = root.getLayeredPane();
         float[] alpha = {0f};
         JPanel box = new JPanel(new BorderLayout()) {

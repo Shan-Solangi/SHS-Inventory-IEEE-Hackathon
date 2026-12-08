@@ -249,6 +249,7 @@ final class Ui {
 
     static void error(Component p, Throwable e) {
         String msg = e instanceof AppException ? e.getMessage() : new AppException(e).getMessage();
+        Sound.error();
         JOptionPane.showMessageDialog(p, msg, "Error", JOptionPane.ERROR_MESSAGE);
     }
 
@@ -263,6 +264,7 @@ final class Ui {
     /** Button whose action shows any error in a dialog. */
     static JButton button(String text, Runnable action) {
         JButton b = new JButton(text);
+        b.setCursor(Cursors.hand());
         b.addActionListener(e -> {
             try {
                 action.run();

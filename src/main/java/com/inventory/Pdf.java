@@ -70,6 +70,12 @@ final class Pdf {
             streams.add(s.toString());
         }
 
+        document(file, W, H, streams);
+    }
+
+    /** Writes a PDF whose pages are the given content streams (fonts /F1 Helvetica, /F2 Helvetica-Bold). */
+    static void document(File file, int W, int H, List<String> streams) {
+        int pages = streams.size();
         // objects: 1 catalog, 2 pages, 3 font regular, 4 font bold, then (page, content) pairs
         List<String> objs = new ArrayList<>();
         StringBuilder kids = new StringBuilder();
@@ -103,13 +109,13 @@ final class Pdf {
         }
     }
 
-    private static void text(StringBuilder s, String font, int size, double x, double y, String t, String rgb) {
+    static void text(StringBuilder s, String font, int size, double x, double y, String t, String rgb) {
         s.append(rgb).append(" rg BT /").append(font).append(' ').append(size).append(" Tf ")
             .append(String.format("%.1f %.1f", x, (double) y).replace(',', '.')).append(" Td (").append(escape(t)).append(") Tj ET\n");
     }
 
     /** Truncates text to roughly fit a column width (Helvetica 8pt ~ 4.4pt per char). */
-    private static String fit(String t, double width) {
+    static String fit(String t, double width) {
         int max = Math.max(3, (int) ((width - 6) / 4.4));
         return t.length() <= max ? t : t.substring(0, max - 1) + "...";
     }

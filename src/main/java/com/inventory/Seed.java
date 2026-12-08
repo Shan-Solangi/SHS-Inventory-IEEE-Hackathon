@@ -11,11 +11,11 @@ final class Seed {
         Db.tx(c -> {
             String pw = BCrypt.hash("password123");
             long admin = Db.insert(c, "INSERT INTO users(email,full_name,password_hash,role) VALUES(?,?,?,?)",
-                "admin@demo.local", "Ada Admin", pw, "admin");
+                "admin@demo.local", "Shan", pw, "admin");
             Db.insert(c, "INSERT INTO users(workspace_owner_id,email,full_name,password_hash,role) VALUES(?,?,?,?,?)",
-                admin, "manager@demo.local", "Mo Manager", pw, "manager");
+                admin, "manager@demo.local", "Shahzaib", pw, "manager");
             Db.insert(c, "INSERT INTO users(workspace_owner_id,email,full_name,password_hash,role) VALUES(?,?,?,?,?)",
-                admin, "staff@demo.local", "Sam Staff", pw, "staff");
+                admin, "staff@demo.local", "Hamza", pw, "staff");
             Session.userId = admin;
             Session.ownerId = admin;
             long cat = Db.insert(c, "INSERT INTO categories(owner_id,name,description) VALUES(?,?,?)",
@@ -36,5 +36,14 @@ final class Seed {
             Db.audit(c, "SEED", "workspace", admin, null, Db.json("seeded", true));
         });
         Session.clear();
+    }
+
+    /** Older demo databases used placeholder names; rename them to the team's names. */
+    static void renameDemoUsers() {
+        Db.tx(c -> {
+            Db.exec(c, "UPDATE users SET full_name='Shan' WHERE email='admin@demo.local' AND full_name='Ada Admin'");
+            Db.exec(c, "UPDATE users SET full_name='Shahzaib' WHERE email='manager@demo.local' AND full_name='Mo Manager'");
+            Db.exec(c, "UPDATE users SET full_name='Hamza' WHERE email='staff@demo.local' AND full_name='Sam Staff'");
+        });
     }
 }

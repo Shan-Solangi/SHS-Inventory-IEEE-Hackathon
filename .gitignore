@@ -1,0 +1,9 @@
+# secrets
+.env
+*.key
+
+# build output and local data
+build/
+target/
+data/*.db
+data/*.db-*

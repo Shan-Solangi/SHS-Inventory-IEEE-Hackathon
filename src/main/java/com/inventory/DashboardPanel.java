@@ -29,7 +29,9 @@ class DashboardPanel extends Page {
     private final Chart chart = new Chart();
 
     DashboardPanel() {
-        super("Dashboard", "Today's overview of your workspace");
+        super("Dashboard", Session.greeting() + "  |  today's overview of your workspace");
+        actions(Theme.primary("AI insights", () -> AiFeatures.show(this, "AI business insights",
+            "Health score, highlights, risks and actions from your live data", AiFeatures::insights)));
         kpis.setOpaque(false);
         recent.putClientProperty("signed", true);
 

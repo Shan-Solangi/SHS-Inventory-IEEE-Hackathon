@@ -52,6 +52,7 @@ public class MainFrame extends JFrame {
         menu.setOpaque(false);
         section("OVERVIEW");
         page("dashboard:view", "Dashboard", DashboardPanel::new);
+        page("dashboard:view", "AI Assistant", AssistantPanel::new);
         section("INVENTORY");
         page("product:view", "Products", ProductsPanel::new);
         page("category:view", "Categories", CategoriesPanel::new);
@@ -61,6 +62,8 @@ public class MainFrame extends JFrame {
         page("purchase:view", "Purchases", PurchasesPanel::new);
         page("purchase_order:view", "Purchase Orders", PurchaseOrdersPanel::new);
         page("sale:view", "Sales & Returns", SalesPanel::new);
+        page("sale:view", "Barcode Scanner", ScanPanel::new);
+        page("sale:view", "Invoices", InvoicesPanel::new);
         section("INSIGHTS");
         page("analytics:view", "Reports", ReportsPanel::new);
         page("audit:view", "Audit Log", AuditPanel::new);
@@ -75,6 +78,9 @@ public class MainFrame extends JFrame {
         setContentPane(root);
         setLocationRelativeTo(null);
         show(startPage != null && pages.containsKey(startPage) ? startPage : pages.keySet().iterator().next());
+        if (startPage == null) {
+            javax.swing.SwingUtilities.invokeLater(() -> Anim.toast(content, Session.greeting() + "! Welcome back.", Theme.ACCENT));
+        }
     }
 
     private void section(String title) {
@@ -129,6 +135,7 @@ public class MainFrame extends JFrame {
             BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(0x1F2937)),
             BorderFactory.createEmptyBorder(10, 0, 12, 0)));
         foot.add(new Nav(Theme.isDark() ? "Light mode" : "Dark mode", this::toggleTheme));
+        foot.add(new Nav(Sound.enabled() ? "Sounds: on" : "Sounds: off", this::toggleSound));
         foot.add(new Nav("Log out", this::logout));
         foot.add(Box.createVerticalStrut(8));
         JPanel user = new JPanel(new BorderLayout(10, 0));
@@ -189,6 +196,17 @@ public class MainFrame extends JFrame {
         dispose();
     }
 
+    private void toggleSound() {
+        Sound.toggle();
+        for (java.awt.Component c : ((JComponent) getContentPane()).getComponents()) relabelSound(c);
+        Anim.toast(content, Sound.enabled() ? "Sounds on" : "Sounds off", Theme.INFO);
+    }
+
+    private static void relabelSound(java.awt.Component c) {
+        if (c instanceof Nav n && n.getText().startsWith("Sounds:")) n.setText(Sound.enabled() ? "Sounds: on" : "Sounds: off");
+        if (c instanceof java.awt.Container k) for (java.awt.Component x : k.getComponents()) relabelSound(x);
+    }
+
     private void logout() {
         Session.clear();
         dispose();
@@ -210,11 +228,12 @@ public class MainFrame extends JFrame {
             setFocusPainted(false);
             setBorderPainted(false);
             setOpaque(false);
-            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setCursor(Cursors.hand());
             setAlignmentX(LEFT_ALIGNMENT);
             setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
             setPreferredSize(new Dimension(220, 34));
             addActionListener(e -> {
+                Sound.click();
                 try {
                     action.run();
                 } catch (Exception ex) {

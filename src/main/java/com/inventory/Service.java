@@ -455,4 +455,103 @@ final class Service {
             Db.audit(c, "USER_PASSWORD_RESET", "user", id, null, null);
         });
     }
+
+    // ---------------- barcodes and invoices (Java-edition extras) ----------------
+
+    /** Links a scanned or typed code (EAN/UPC, QR text, etc.) to a product; codes are unique per workspace. */
+    static void assignBarcode(long productId, String code) {
+        Session.require("product:write");
+        owned("products", productId, "Product");
+        String c = req(code, "Barcode");
+        if (c.length() > 64) throw new AppException("Barcode must be 64 characters or fewer");
+        Object other = Db.scalar("SELECT product_id FROM product_barcodes WHERE owner_id=? AND barcode=? AND product_id<>?", Session.ownerId, c, productId);
+        if (other != null) throw new AppException("Barcode " + c + " is already used by another product");
+        Object old = Db.scalar("SELECT barcode FROM product_barcodes WHERE product_id=?", productId);
+        Db.tx(x -> {
+            Db.exec(x, "INSERT INTO product_barcodes(product_id, owner_id, barcode) VALUES(?,?,?)"
+                + " ON CONFLICT(product_id) DO UPDATE SET barcode=excluded.barcode", productId, Session.ownerId, c);
+            Db.audit(x, "BARCODE_ASSIGNED", "product", productId, old == null ? null : Db.json("barcode", old), Db.json("barcode", c));
+        });
+    }
+
+    /** One line of a checkout cart. Price null = list price. */
+    record CartLine(long productId, long quantity, Double unitPrice) {}
+
+    /**
+     * Sells every cart line and creates one invoice, all in a single transaction:
+     * if any line has too little stock, nothing is written.
+     */
+    static long checkout(String customer, java.util.List<CartLine> cart) {
+        Session.require("sale:write");
+        if (cart == null || cart.isEmpty()) throw new AppException("The cart is empty");
+        java.util.Map<Long, Long> wanted = new java.util.LinkedHashMap<>();
+        java.util.List<Object[]> lines = new java.util.ArrayList<>();
+        for (CartLine l : cart) {
+            Map<String, Object> p = activeProduct(l.productId());
+            positive(l.quantity(), "Quantity");
+            double unit = l.unitPrice() == null ? Db.dbl(p.get("unit_price")) : l.unitPrice();
+            nonNegative(unit, "Unit price");
+            wanted.merge(l.productId(), l.quantity(), Long::sum);
+            lines.add(new Object[] {l.productId(), l.quantity(), unit, p.get("name")});
+        }
+        String d = LocalDate.now().toString();
+        long[] id = new long[1];
+        Db.tx(c -> {
+            for (java.util.Map.Entry<Long, Long> w : wanted.entrySet()) {
+                long available = Db.stock(c, w.getKey());
+                if (available < w.getValue()) {
+                    Object name = Db.scalar(c, "SELECT name FROM products WHERE id=?", w.getKey());
+                    throw new AppException("Insufficient stock for " + name + ": available " + available + ", requested " + w.getValue());
+                }
+            }
+            long seq = Db.num(Db.scalar(c, "SELECT COUNT(*) FROM invoices WHERE owner_id=?", Session.ownerId)) + 1;
+            String number;
+            do {
+                number = String.format("INV-%d-%04d", LocalDate.now().getYear(), seq++);
+            } while (Db.scalar(c, "SELECT 1 FROM invoices WHERE owner_id=? AND invoice_number=?", Session.ownerId, number) != null);
+            double total = 0;
+            for (Object[] l : lines) total += ((Long) l[1]) * ((Double) l[2]);
+            total = Math.round(total * 100) / 100.0;
+            id[0] = Db.insert(c, "INSERT INTO invoices(owner_id,invoice_number,customer_name,invoice_date,total_amount,created_by) VALUES(?,?,?,?,?,?)",
+                Session.ownerId, number, opt(customer), d, total, Session.userId);
+            for (Object[] l : lines) {
+                long pid = (Long) l[0];
+                long qty = (Long) l[1];
+                double unit = (Double) l[2];
+                long sale = Db.insert(c, "INSERT INTO sales(owner_id,product_id,quantity,unit_price,sale_date,reference_number,notes)"
+                    + " VALUES(?,?,?,?,?,?,?)", Session.ownerId, pid, qty, unit, d, number, "Barcode checkout");
+                Db.movement(c, pid, "sale_out", -qty, d, "sale", sale, number);
+                Db.audit(c, "SALE_RECORDED", "sale", sale, null, Db.json("product_id", pid, "quantity", qty, "unit_price", unit, "sale_date", d));
+                Db.insert(c, "INSERT INTO invoice_items(invoice_id,sale_id,product_id,description,quantity,unit_price) VALUES(?,?,?,?,?,?)",
+                    id[0], sale, pid, l[3], qty, unit);
+            }
+            Db.audit(c, "INVOICE_CREATED", "invoice", id[0], null, Db.json("invoice_number", number, "customer", opt(customer), "total", total));
+        });
+        return id[0];
+    }
+
+    /** Creates an invoice for an existing sale (or returns the invoice it is already on). */
+    static long invoiceForSale(long saleId, String customer) {
+        Session.require("sale:write");
+        Map<String, Object> s = owned("sales", saleId, "Sale");
+        Object existing = Db.scalar("SELECT invoice_id FROM invoice_items WHERE sale_id=?", saleId);
+        if (existing != null) return Db.num(existing);
+        Object name = Db.scalar("SELECT name FROM products WHERE id=?", s.get("product_id"));
+        long[] id = new long[1];
+        Db.tx(c -> {
+            long seq = Db.num(Db.scalar(c, "SELECT COUNT(*) FROM invoices WHERE owner_id=?", Session.ownerId)) + 1;
+            String number;
+            do {
+                number = String.format("INV-%d-%04d", LocalDate.now().getYear(), seq++);
+            } while (Db.scalar(c, "SELECT 1 FROM invoices WHERE owner_id=? AND invoice_number=?", Session.ownerId, number) != null);
+            long qty = Db.num(s.get("quantity"));
+            double unit = Db.dbl(s.get("unit_price"));
+            id[0] = Db.insert(c, "INSERT INTO invoices(owner_id,invoice_number,customer_name,invoice_date,total_amount,created_by) VALUES(?,?,?,?,?,?)",
+                Session.ownerId, number, opt(customer), s.get("sale_date"), Math.round(qty * unit * 100) / 100.0, Session.userId);
+            Db.insert(c, "INSERT INTO invoice_items(invoice_id,sale_id,product_id,description,quantity,unit_price) VALUES(?,?,?,?,?,?)",
+                id[0], saleId, s.get("product_id"), name, qty, unit);
+            Db.audit(c, "INVOICE_CREATED", "invoice", id[0], null, Db.json("invoice_number", number, "sale_id", saleId));
+        });
+        return id[0];
+    }
 }

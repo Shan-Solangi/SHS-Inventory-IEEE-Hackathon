@@ -299,5 +299,49 @@ final class Schema {
             SELECT RAISE(ABORT, 'audit_log is append-only');
         END
         """,
+        // ---- Java-edition extras: barcodes and invoices (new tables only; the original tables are unchanged) ----
+        """
+        CREATE TABLE IF NOT EXISTS product_barcodes (
+            product_id INTEGER PRIMARY KEY,
+            owner_id INTEGER NOT NULL,
+            barcode TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (owner_id) REFERENCES users(id),
+            FOREIGN KEY (product_id) REFERENCES products(id),
+            UNIQUE (owner_id, barcode)
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS invoices (
+            id INTEGER PRIMARY KEY,
+            owner_id INTEGER NOT NULL,
+            invoice_number TEXT NOT NULL,
+            customer_name TEXT,
+            invoice_date TEXT NOT NULL,
+            total_amount REAL NOT NULL CHECK (total_amount >= 0),
+            created_by INTEGER NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (owner_id) REFERENCES users(id),
+            FOREIGN KEY (created_by) REFERENCES users(id),
+            UNIQUE (owner_id, invoice_number)
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS invoice_items (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL,
+            sale_id INTEGER NOT NULL UNIQUE,
+            product_id INTEGER NOT NULL,
+            description TEXT NOT NULL,
+            quantity INTEGER NOT NULL CHECK (quantity > 0),
+            unit_price REAL NOT NULL CHECK (unit_price >= 0),
+            FOREIGN KEY (invoice_id) REFERENCES invoices(id),
+            FOREIGN KEY (sale_id) REFERENCES sales(id),
+            FOREIGN KEY (product_id) REFERENCES products(id)
+        )
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS idx_invoice_items_invoice ON invoice_items(invoice_id)
+        """,
     };
 }
